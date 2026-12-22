@@ -11,35 +11,31 @@ export const useToast = (durationMs = 3000) => {
   const [toast, setToast] = useState<ToastState | null>(null);
   const timerRef = useRef<number | null>(null);
 
-  const clearToast = useCallback(() => {
+  const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    setToast(null);
   }, []);
+
+  const clearToast = useCallback(() => {
+    clearTimer();
+    setToast(null);
+  }, [clearTimer]);
 
   const showToast = useCallback(
     (message: string, tone: ToastTone = 'success') => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
+      clearTimer();
       setToast({ message, tone });
       timerRef.current = window.setTimeout(() => {
         setToast(null);
         timerRef.current = null;
       }, durationMs);
     },
-    [durationMs],
+    [clearTimer, durationMs],
   );
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
+  useEffect(() => clearTimer, [clearTimer]);
 
   return { toast, showToast, clearToast };
 };

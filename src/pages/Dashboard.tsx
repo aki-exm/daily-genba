@@ -103,19 +103,24 @@ const Dashboard: React.FC = () => {
     showToast(`人物名を「${trimmed}」に設定しました`, 'info');
   };
 
+  const resetAfterSave = () => {
+    setSummary('');
+    setIsSummaryOpen(false);
+    setIsEditingPerson(false);
+    setIsPersonOpen(false);
+  };
+
   const handleSubmit = async (e: React.BaseSyntheticEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     const trimmedPerson = personName.trim();
-    if (!trimmedPerson && !selectedProjectId) {
-      setFormError('人物名を入力し、今日の現場を選択してください');
-      setIsPersonOpen(true);
-      setIsEditingPerson(true);
-      return;
-    }
     if (!trimmedPerson) {
-      setFormError('人物名を入力してください');
+      setFormError(
+        selectedProjectId
+          ? '人物名を入力してください'
+          : '人物名を入力し、今日の現場を選択してください',
+      );
       setIsPersonOpen(true);
       setIsEditingPerson(true);
       return;
@@ -129,7 +134,12 @@ const Dashboard: React.FC = () => {
     setPersonName(trimmedPerson);
     localStorage.setItem('personName', trimmedPerson);
 
-    const parsedProjectId = parseInt(selectedProjectId, 10);
+    const recordPayload = {
+      personName: trimmedPerson,
+      date,
+      projectId: parseInt(selectedProjectId, 10),
+      summary,
+    };
 
     try {
       setIsSubmitting(true);
@@ -137,52 +147,25 @@ const Dashboard: React.FC = () => {
       if (editingId === null) {
         const existingRecord = records.find(r => r.date === date && r.personName === trimmedPerson);
         if (existingRecord) {
-          if (window.confirm(`${date} の記録は既に存在します。内容を上書き（修正）しますか？`)) {
-            const targetId = existingRecord.id;
-            if (targetId !== undefined) {
-              await db.updateDailyRecord(targetId, {
-                personName: trimmedPerson,
-                date,
-                projectId: parsedProjectId,
-                summary,
-              });
-              setSummary('');
-              setIsSummaryOpen(false);
-              setIsEditingPerson(false);
-              setIsPersonOpen(false);
-              await fetchData();
-              showToast(`${date} の日報を上書き保存しました`);
-            }
-            return;
-          } else {
-            return;
-          }
+          const confirmed = window.confirm(`${date} の記録は既に存在します。内容を上書き（修正）しますか？`);
+          if (!confirmed || existingRecord.id === undefined) return;
+          await db.updateDailyRecord(existingRecord.id, recordPayload);
+          resetAfterSave();
+          await fetchData();
+          showToast(`${date} の日報を上書き保存しました`);
+          return;
         }
       }
 
-      let isNewRecord = false;
+      const isNewRecord = editingId === null;
       if (editingId !== null) {
-        await db.updateDailyRecord(editingId, {
-          personName: trimmedPerson,
-          date,
-          projectId: parsedProjectId,
-          summary,
-        });
+        await db.updateDailyRecord(editingId, recordPayload);
         setEditingId(null);
       } else {
-        await db.addDailyRecord({
-          personName: trimmedPerson,
-          date,
-          projectId: parsedProjectId,
-          summary,
-        });
-        isNewRecord = true;
+        await db.addDailyRecord(recordPayload);
       }
 
-      setSummary('');
-      setIsSummaryOpen(false);
-      setIsEditingPerson(false);
-      setIsPersonOpen(false);
+      resetAfterSave();
       await fetchData();
 
       if (isNewRecord) {
@@ -213,17 +196,15 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (!window.confirm('この記録を削除しますか？')) return;
-    void db
-      .deleteDailyRecord(id)
-      .then(() => fetchData())
-      .then(() => {
-        showToast('日報を削除しました', 'info');
-      })
-      .catch(() => {
-        showToast('削除に失敗しました。もう一度お試しください。', 'error');
-      });
+    try {
+      await db.deleteDailyRecord(id);
+      await fetchData();
+      showToast('日報を削除しました', 'info');
+    } catch {
+      showToast('削除に失敗しました。もう一度お試しください。', 'error');
+    }
   };
 
   const cancelEdit = () => {
@@ -253,10 +234,11 @@ const Dashboard: React.FC = () => {
   const availableMonths = getAvailableMonths(records, getCurrentMonthString());
   const monthlyRecords = records.filter(r => r.date.startsWith(selectedMonth));
   const activeProjects = projects.filter(p => !p.isDeleted);
+  const trimmedPersonName = personName.trim();
   const hasExistingRecordForDate =
     editingId === null &&
-    Boolean(personName.trim()) &&
-    records.some(r => r.date === date && r.personName === personName.trim());
+    Boolean(trimmedPersonName) &&
+    records.some(r => r.date === date && r.personName === trimmedPersonName);
 
   if (loading) {
     return (
@@ -290,7 +272,7 @@ const Dashboard: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => { handleExport(); }}
+            onClick={handleExport}
             className="btn btn-secondary btn-header"
           >
             CSV出力
@@ -332,7 +314,7 @@ const Dashboard: React.FC = () => {
           selectedMonth={selectedMonth}
           records={monthlyRecords}
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          onDelete={(id) => { void handleDelete(id); }}
         />
       </main>
 

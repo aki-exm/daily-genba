@@ -59,6 +59,10 @@ const RecordForm: React.FC<RecordFormProps> = ({
   onSubmit,
 }) => {
   const canConfirmPerson = personName.trim().length > 0;
+  let submitLabel = isEditing ? '更新を保存' : '記録を保存';
+  if (isSubmitting) {
+    submitLabel = isEditing ? '更新中...' : '保存中...';
+  }
 
   return (
     <div className={isEditing ? 'card card-editing' : 'card'}>
@@ -241,9 +245,7 @@ const RecordForm: React.FC<RecordFormProps> = ({
             disabled={isSubmitting}
             className="btn btn-primary flex-2"
           >
-            {isSubmitting
-              ? (isEditing ? '更新中...' : '保存中...')
-              : (isEditing ? '更新を保存' : '記録を保存')}
+            {submitLabel}
           </button>
         </div>
       </form>

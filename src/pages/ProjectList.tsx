@@ -99,6 +99,11 @@ const ProjectList: React.FC = () => {
   }
 
   const activeProjects = projects.filter(p => !p.isDeleted);
+  const isEditing = editingId !== null;
+  let submitLabel = isEditing ? '更新を保存' : '現場を追加';
+  if (isSubmitting) {
+    submitLabel = isEditing ? '更新中...' : '追加中...';
+  }
 
   return (
     <div className="container">
@@ -114,9 +119,9 @@ const ProjectList: React.FC = () => {
       </header>
 
       <main>
-        <div className={editingId !== null ? 'card card-editing' : 'card'}>
-          <h2 className={editingId !== null ? 'card-heading card-heading-editing' : 'card-heading'}>
-            {editingId !== null ? '現場情報を修正' : '現場の新規登録'}
+        <div className={isEditing ? 'card card-editing' : 'card'}>
+          <h2 className={isEditing ? 'card-heading card-heading-editing' : 'card-heading'}>
+            {isEditing ? '現場情報を修正' : '現場の新規登録'}
           </h2>
           {formError && (
             <div className="form-error" role="alert">
@@ -138,7 +143,7 @@ const ProjectList: React.FC = () => {
               />
             </div>
             <div className="form-actions">
-              {editingId !== null && (
+              {isEditing && (
                 <button
                   type="button"
                   onClick={cancelEdit}
@@ -153,9 +158,7 @@ const ProjectList: React.FC = () => {
                 disabled={isSubmitting}
                 className="btn btn-primary flex-2"
               >
-                {isSubmitting
-                  ? (editingId !== null ? '更新中...' : '追加中...')
-                  : (editingId !== null ? '更新を保存' : '現場を追加')}
+                {submitLabel}
               </button>
             </div>
           </form>
