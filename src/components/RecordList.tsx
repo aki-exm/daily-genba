@@ -18,10 +18,15 @@ const RecordList: React.FC<RecordListProps> = ({
   const [expandedRecordId, setExpandedRecordId] = useState<number | null>(null);
 
   return (
-    <>
-      <h2>{formatMonthLabel(selectedMonth)}の記録</h2>
+    <section aria-label="月別の日報記録">
+      <h2 className="section-heading">{formatMonthLabel(selectedMonth)}の記録</h2>
       {records.length === 0 ? (
-        <p>記録がありません</p>
+        <div className="empty-state">
+          <p className="empty-state-title">この月の日報はまだありません</p>
+          <p className="empty-state-desc">
+            上のフォームから日付と現場を選んで「記録を保存」すると、ここに表示されます。
+          </p>
+        </div>
       ) : (
         <div className="record-list">
           {records.map(r => {
@@ -29,29 +34,29 @@ const RecordList: React.FC<RecordListProps> = ({
 
             return (
               <div key={r.id} className="card record-card">
-                {/* ヘッダー部分（常に表示、クリックで開閉） */}
-                <div
+                <button
+                  type="button"
                   onClick={() => {
                     if (r.id !== undefined) {
                       setExpandedRecordId(isExpanded ? null : r.id);
                     }
                   }}
                   className={isExpanded ? 'record-card-header is-expanded' : 'record-card-header'}
+                  aria-expanded={isExpanded}
                 >
-                  <div className="record-card-summary">
+                  <span className="record-card-summary">
                     <span className="record-card-date">
                       {r.date.slice(5).replace('-', '/')} {getDayOfWeek(r.date)}
                     </span>
                     <span className="record-card-project">
                       {r.project?.name ?? '(不明)'}
                     </span>
-                  </div>
+                  </span>
                   <span className="collapsible-toggle">
                     {isExpanded ? '▲ 閉じる' : '▼ 詳細'}
                   </span>
-                </div>
+                </button>
 
-                {/* 詳細部分（展開時のみ表示） */}
                 {isExpanded && (
                   <div className="record-card-detail">
                     <div className="record-card-fields">
@@ -71,15 +76,16 @@ const RecordList: React.FC<RecordListProps> = ({
                       )}
                     </div>
 
-                    {/* 操作ボタン */}
                     <div className="record-card-actions">
                       <button
+                        type="button"
                         onClick={() => { onEdit(r); }}
-                        className="btn btn-info btn-record-action"
+                        className="btn btn-secondary btn-record-action"
                       >
                         修正する
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           const targetId = r.id;
                           if (targetId !== undefined) {
@@ -98,7 +104,7 @@ const RecordList: React.FC<RecordListProps> = ({
           })}
         </div>
       )}
-    </>
+    </section>
   );
 };
 

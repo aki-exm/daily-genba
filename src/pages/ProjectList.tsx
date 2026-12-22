@@ -1,19 +1,29 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as db from '../services/db';
+import Toast from '../components/Toast';
+import { useToast } from '../hooks/useToast';
 
 const ProjectList: React.FC = () => {
   const [projects, setProjects] = useState<db.Project[]>([]);
   const [name, setName] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const { toast, showToast, clearToast } = useToast();
   const navigate = useNavigate();
 
   const fetchProjects = useCallback(async () => {
-    const data = await db.getProjects();
-    setProjects(data);
-    setLoading(false);
-  }, []);
+    try {
+      const data = await db.getProjects();
+      setProjects(data);
+      setLoading(false);
+    } catch {
+      setLoading(false);
+      showToast('現場一覧の読み込みに失敗しました。', 'error');
+    }
+  }, [showToast]);
 
   useEffect(() => {
     void fetchProjects();
@@ -21,104 +31,174 @@ const ProjectList: React.FC = () => {
 
   const handleSubmit = async (e: React.BaseSyntheticEvent) => {
     e.preventDefault();
-    if (!name) {
-      alert('現場名を入力してください');
+    if (isSubmitting) return;
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setFormError('現場名を入力してください');
       return;
     }
 
-    if (editingId !== null) {
-      await db.updateProject(editingId, { name });
-      setEditingId(null);
-    } else {
-      await db.addProject({ name, status: '進行中' });
-    }
+    setFormError(null);
 
-    setName('');
-    void fetchProjects();
+    try {
+      setIsSubmitting(true);
+      if (editingId !== null) {
+        await db.updateProject(editingId, { name: trimmedName });
+        setEditingId(null);
+        showToast(`現場「${trimmedName}」を更新しました`);
+      } else {
+        await db.addProject({ name: trimmedName, status: '進行中' });
+        showToast(`現場「${trimmedName}」を追加しました`);
+      }
+
+      setName('');
+      await fetchProjects();
+    } catch {
+      showToast('保存に失敗しました。もう一度お試しください。', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleEdit = (p: db.Project) => {
     const targetId = p.id;
     if (targetId !== undefined) {
+      setFormError(null);
       setEditingId(targetId);
       setName(p.name);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('この現場を削除しますか？\n※この現場に関連付けられた日報の現場名が表示されなくなる可能性があります。')) return;
-    await db.deleteProject(id);
-    void fetchProjects();
+  const handleDelete = async (p: db.Project) => {
+    const targetId = p.id;
+    if (targetId === undefined) return;
+    if (!window.confirm(`「${p.name}」を削除しますか？\n※この現場に関連付けられた日報の現場名は残ります。`)) return;
+    try {
+      await db.deleteProject(targetId);
+      await fetchProjects();
+      showToast(`現場「${p.name}」を削除しました`, 'info');
+    } catch {
+      showToast('削除に失敗しました。もう一度お試しください。', 'error');
+    }
   };
 
   const cancelEdit = () => {
     setEditingId(null);
     setName('');
+    setFormError(null);
   };
 
-  if (loading) return <div className="container">読み込み中...</div>;
+  if (loading) {
+    return (
+      <div className="container">
+        <div className="loading-state" role="status">読み込み中...</div>
+      </div>
+    );
+  }
 
   const activeProjects = projects.filter(p => !p.isDeleted);
 
   return (
     <div className="container">
-      <header>
+      <header className="header-row">
         <h1>現場設定</h1>
-        <button onClick={() => { void navigate('/'); }} className="btn btn-secondary btn-back">戻る</button>
+        <button
+          type="button"
+          onClick={() => { void navigate('/'); }}
+          className="btn btn-secondary btn-back"
+        >
+          戻る
+        </button>
       </header>
 
       <main>
         <div className={editingId !== null ? 'card card-editing' : 'card'}>
-          <h3>{editingId !== null ? '現場情報を修正' : '現場の新規登録'}</h3>
-          <form onSubmit={(e) => { void handleSubmit(e); }}>
+          <h2 className={editingId !== null ? 'card-heading card-heading-editing' : 'card-heading'}>
+            {editingId !== null ? '現場情報を修正' : '現場の新規登録'}
+          </h2>
+          {formError && (
+            <div className="form-error" role="alert">
+              {formError}
+            </div>
+          )}
+          <form onSubmit={(e) => { void handleSubmit(e); }} noValidate>
             <div className="form-group">
-              <label>現場名 *</label>
-              <input type="text" value={name} onChange={(e) => { setName(e.target.value); }} placeholder="例：港区改修工事" />
+              <label htmlFor="project-name-input">現場名 *</label>
+              <input
+                id="project-name-input"
+                type="text"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (formError) setFormError(null);
+                }}
+                placeholder="例：港区改修工事"
+              />
             </div>
             <div className="form-actions">
               {editingId !== null && (
-                <button type="button" onClick={() => { cancelEdit(); }} className="btn btn-secondary flex-1">中止</button>
+                <button
+                  type="button"
+                  onClick={cancelEdit}
+                  disabled={isSubmitting}
+                  className="btn btn-secondary flex-1"
+                >
+                  中止
+                </button>
               )}
-              <button type="submit" className={editingId !== null ? 'btn btn-success flex-2' : 'btn btn-success flex-2 mt-8'}>
-                {editingId !== null ? '更新を保存' : '現場を追加'}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn btn-primary flex-2"
+              >
+                {isSubmitting
+                  ? (editingId !== null ? '更新中...' : '追加中...')
+                  : (editingId !== null ? '更新を保存' : '現場を追加')}
               </button>
             </div>
           </form>
         </div>
 
-        <h3>登録済み現場</h3>
-        {activeProjects.length === 0 ? <p>登録された現場はありません</p> : (
-          <div className="card table-card">
-            <table className="mobile-table project-table">
-              <thead>
-                <tr>
-                  <th>現場名</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeProjects.map(p => (
-                  <tr key={p.id}>
-                    <td data-label="現場名" className="project-name-cell">{p.name}</td>
-                    <td data-label="操作">
-                      <div className="table-actions">
-                        <button onClick={() => { handleEdit(p); }} className="btn btn-info btn-xs">修正</button>
-                        <button onClick={() => {
-                          const targetId = p.id;
-                          if (targetId !== undefined) {
-                            void handleDelete(targetId);
-                          }
-                        }} className="btn btn-danger btn-xs">削除</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <section aria-label="登録済み現場一覧">
+          <h2 className="section-heading">登録済み現場（{activeProjects.length}件）</h2>
+          {activeProjects.length === 0 ? (
+            <div className="empty-state">
+              <p className="empty-state-title">登録された現場はまだありません</p>
+              <p className="empty-state-desc">
+                上のフォームからよく行く現場名を追加すると、日報入力画面で選べるようになります。
+              </p>
+            </div>
+          ) : (
+            <div className="project-list">
+              {activeProjects.map(p => (
+                <div key={p.id} className="card project-item">
+                  <span className="project-item-name">{p.name}</span>
+                  <div className="project-item-actions">
+                    <button
+                      type="button"
+                      onClick={() => { handleEdit(p); }}
+                      className="btn btn-secondary btn-xs"
+                    >
+                      修正
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { void handleDelete(p); }}
+                      className="btn btn-danger btn-xs"
+                    >
+                      削除
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
+
+      <Toast toast={toast} onClose={clearToast} />
     </div>
   );
 };

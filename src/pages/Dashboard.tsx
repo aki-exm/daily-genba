@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import * as db from '../services/db';
 import RecordForm from '../components/RecordForm';
 import RecordList from '../components/RecordList';
+import Toast from '../components/Toast';
+import { useToast } from '../hooks/useToast';
 import {
   addDays,
   formatMonthLabel,
@@ -28,20 +30,28 @@ const Dashboard: React.FC = () => {
   const [summary, setSummary] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthString);
+  const { toast, showToast, clearToast } = useToast();
   const navigate = useNavigate();
 
   const fetchData = useCallback(async () => {
-    const [p, r] = await Promise.all([db.getProjects(), db.getDailyRecords()]);
-    setProjects(p);
-    setRecords(r);
-    setLoading(false);
-    
-    // 初回読み込み時、もし記録があれば最新の現場IDをセットする
-    if (r.length > 0 && !selectedProjectId) {
-      setSelectedProjectId(r[0].projectId.toString());
+    try {
+      const [p, r] = await Promise.all([db.getProjects(), db.getDailyRecords()]);
+      setProjects(p);
+      setRecords(r);
+      setLoading(false);
+
+      // 初回読み込み時、もし記録があれば最新の現場IDをセットする
+      if (r.length > 0 && !selectedProjectId) {
+        setSelectedProjectId(r[0].projectId.toString());
+      }
+    } catch {
+      setLoading(false);
+      showToast('データの読み込みに失敗しました。画面を再読み込みしてください。', 'error');
     }
-  }, [selectedProjectId]);
+  }, [selectedProjectId, showToast]);
 
   useEffect(() => {
     void fetchData();
@@ -69,96 +79,164 @@ const Dashboard: React.FC = () => {
     }
   }, [summary]);
 
+  const handlePersonNameChange = (value: string) => {
+    setPersonName(value);
+    if (formError) setFormError(null);
+  };
+
+  const handleProjectChange = (projectId: string) => {
+    setSelectedProjectId(projectId);
+    if (formError) setFormError(null);
+  };
+
+  const handleConfirmPerson = () => {
+    const trimmed = personName.trim();
+    if (!trimmed) {
+      setFormError('人物名を入力してください');
+      return;
+    }
+    setPersonName(trimmed);
+    localStorage.setItem('personName', trimmed);
+    setIsEditingPerson(false);
+    setIsPersonOpen(false);
+    setFormError(null);
+    showToast(`人物名を「${trimmed}」に設定しました`, 'info');
+  };
+
   const handleSubmit = async (e: React.BaseSyntheticEvent) => {
     e.preventDefault();
-    if (!personName || !selectedProjectId) {
-      alert('人物名と現場を選択してください');
+    if (isSubmitting) return;
+
+    const trimmedPerson = personName.trim();
+    if (!trimmedPerson && !selectedProjectId) {
+      setFormError('人物名を入力し、今日の現場を選択してください');
+      setIsPersonOpen(true);
+      setIsEditingPerson(true);
+      return;
+    }
+    if (!trimmedPerson) {
+      setFormError('人物名を入力してください');
+      setIsPersonOpen(true);
+      setIsEditingPerson(true);
+      return;
+    }
+    if (!selectedProjectId) {
+      setFormError('今日の現場を選択してください');
       return;
     }
 
-    localStorage.setItem('personName', personName);
+    setFormError(null);
+    setPersonName(trimmedPerson);
+    localStorage.setItem('personName', trimmedPerson);
 
-    if (editingId === null) {
-      const existingRecord = records.find(r => r.date === date && r.personName === personName);
-      if (existingRecord) {
-        if (window.confirm(`${date} の記録は既に存在します。内容を上書き（修正）しますか？`)) {
-          const targetId = existingRecord.id;
-          if (targetId !== undefined) {
-            await db.updateDailyRecord(targetId, {
-              personName,
-              date,
-              projectId: parseInt(selectedProjectId),
-              summary
-            });
-            setSummary('');
-            void fetchData();
+    const parsedProjectId = parseInt(selectedProjectId, 10);
+
+    try {
+      setIsSubmitting(true);
+
+      if (editingId === null) {
+        const existingRecord = records.find(r => r.date === date && r.personName === trimmedPerson);
+        if (existingRecord) {
+          if (window.confirm(`${date} の記録は既に存在します。内容を上書き（修正）しますか？`)) {
+            const targetId = existingRecord.id;
+            if (targetId !== undefined) {
+              await db.updateDailyRecord(targetId, {
+                personName: trimmedPerson,
+                date,
+                projectId: parsedProjectId,
+                summary,
+              });
+              setSummary('');
+              setIsSummaryOpen(false);
+              setIsEditingPerson(false);
+              setIsPersonOpen(false);
+              await fetchData();
+              showToast(`${date} の日報を上書き保存しました`);
+            }
+            return;
+          } else {
+            return;
           }
-          return;
-        } else {
-          return;
         }
       }
-    }
 
-    let isNewRecord = false;
-    if (editingId !== null) {
-      await db.updateDailyRecord(editingId, {
-        personName,
-        date,
-        projectId: parseInt(selectedProjectId),
-        summary
-      });
-      setEditingId(null);
-    } else {
-      await db.addDailyRecord({
-        personName,
-        date,
-        projectId: parseInt(selectedProjectId),
-        summary
-      });
-      isNewRecord = true;
-    }
+      let isNewRecord = false;
+      if (editingId !== null) {
+        await db.updateDailyRecord(editingId, {
+          personName: trimmedPerson,
+          date,
+          projectId: parsedProjectId,
+          summary,
+        });
+        setEditingId(null);
+      } else {
+        await db.addDailyRecord({
+          personName: trimmedPerson,
+          date,
+          projectId: parsedProjectId,
+          summary,
+        });
+        isNewRecord = true;
+      }
 
-    setSummary('');
-    setIsSummaryOpen(false); // 備考欄を折りたたむ
-    setIsEditingPerson(false); // 人物名の編集モードを終了してスマート表示に戻す
-    setIsPersonOpen(false); // 保存完了時に人物名入力欄を折りたたむ
-    void fetchData();
-    if (isNewRecord) {
-      changeDay(1);
+      setSummary('');
+      setIsSummaryOpen(false);
+      setIsEditingPerson(false);
+      setIsPersonOpen(false);
+      await fetchData();
+
+      if (isNewRecord) {
+        showToast(`${date} の日報を保存しました`);
+        changeDay(1);
+      } else {
+        showToast(`${date} の日報を更新しました`);
+      }
+    } catch {
+      showToast('保存に失敗しました。もう一度お試しください。', 'error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleEdit = (r: db.DailyRecord) => {
     const targetId = r.id;
     if (targetId !== undefined) {
+      setFormError(null);
       setEditingId(targetId);
       setPersonName(r.personName);
       setDate(r.date);
       setSelectedProjectId(r.projectId.toString());
       setSummary(r.summary);
-      setIsEditingPerson(false); // 編集開始時は人物名はコンパクト表示にしておく
-      setIsPersonOpen(false); // 編集開始時は人物名入力欄を折りたたんだ状態にする
+      setIsEditingPerson(false);
+      setIsPersonOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handleDelete = (id: number) => {
     if (!window.confirm('この記録を削除しますか？')) return;
-    void db.deleteDailyRecord(id).then(() => fetchData());
+    void db
+      .deleteDailyRecord(id)
+      .then(() => fetchData())
+      .then(() => {
+        showToast('日報を削除しました', 'info');
+      })
+      .catch(() => {
+        showToast('削除に失敗しました。もう一度お試しください。', 'error');
+      });
   };
 
   const cancelEdit = () => {
     setEditingId(null);
     setSummary('');
-    setIsSummaryOpen(false); // 備考欄を折りたたむ
+    setIsSummaryOpen(false);
+    setFormError(null);
   };
 
   const changeDay = (amount: number) => {
     setDate(prev => addDays(prev, amount));
   };
 
-  // 登録済みの最新日報の翌日を選択する処理
   const handleSelectNextOfLatest = () => {
     const nextDay = getNextDayOfLatestRecord(records);
     if (nextDay) {
@@ -169,14 +247,24 @@ const Dashboard: React.FC = () => {
   const handleExport = () => {
     const csvContent = buildMonthlyCsv(records, selectedMonth);
     downloadCsv(csvContent, `daily_report_${selectedMonth}.csv`);
+    showToast(`${formatMonthLabel(selectedMonth)}のCSVを出力しました`, 'info');
   };
 
   const availableMonths = getAvailableMonths(records, getCurrentMonthString());
   const monthlyRecords = records.filter(r => r.date.startsWith(selectedMonth));
   const activeProjects = projects.filter(p => !p.isDeleted);
-  const hasSavedPersonName = Boolean(localStorage.getItem('personName'));
+  const hasExistingRecordForDate =
+    editingId === null &&
+    Boolean(personName.trim()) &&
+    records.some(r => r.date === date && r.personName === personName.trim());
 
-  if (loading) return <div className="container">読み込み中...</div>;
+  if (loading) {
+    return (
+      <div className="container">
+        <div className="loading-state" role="status">読み込み中...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="container">
@@ -187,21 +275,36 @@ const Dashboard: React.FC = () => {
             value={selectedMonth}
             onChange={(e) => { setSelectedMonth(e.target.value); }}
             className="month-select"
+            aria-label="表示する月を選択"
           >
             {availableMonths.map(m => (
               <option key={m} value={m}>{formatMonthLabel(m)}</option>
             ))}
           </select>
-          <button onClick={() => { void navigate('/projects'); }} className="btn btn-info btn-header">現場設定</button>
-          <button onClick={() => { handleExport(); }} className="btn btn-success btn-header">CSV出力</button>
+          <button
+            type="button"
+            onClick={() => { void navigate('/projects'); }}
+            className="btn btn-secondary btn-header"
+          >
+            現場設定
+          </button>
+          <button
+            type="button"
+            onClick={() => { handleExport(); }}
+            className="btn btn-secondary btn-header"
+          >
+            CSV出力
+          </button>
         </div>
       </header>
 
       <main>
         <RecordForm
           isEditing={editingId !== null}
+          isSubmitting={isSubmitting}
+          formError={formError}
+          hasExistingRecordForDate={hasExistingRecordForDate}
           personName={personName}
-          hasSavedPersonName={hasSavedPersonName}
           isEditingPerson={isEditingPerson}
           isPersonOpen={isPersonOpen}
           date={date}
@@ -210,17 +313,15 @@ const Dashboard: React.FC = () => {
           selectedProjectId={selectedProjectId}
           summary={summary}
           isSummaryOpen={isSummaryOpen}
-          onPersonNameChange={setPersonName}
+          onPersonNameChange={handlePersonNameChange}
           onTogglePersonOpen={() => { setIsPersonOpen(prev => !prev); }}
           onStartEditingPerson={() => { setIsEditingPerson(true); }}
-          onConfirmPerson={() => {
-            setIsEditingPerson(false);
-            setIsPersonOpen(false);
-          }}
+          onConfirmPerson={handleConfirmPerson}
           onDateChange={setDate}
           onSelectNextOfLatest={handleSelectNextOfLatest}
           onChangeDay={changeDay}
-          onProjectChange={setSelectedProjectId}
+          onProjectChange={handleProjectChange}
+          onOpenProjects={() => { void navigate('/projects'); }}
           onSummaryChange={setSummary}
           onToggleSummaryOpen={() => { setIsSummaryOpen(prev => !prev); }}
           onCancelEdit={cancelEdit}
@@ -234,6 +335,8 @@ const Dashboard: React.FC = () => {
           onDelete={handleDelete}
         />
       </main>
+
+      <Toast toast={toast} onClose={clearToast} />
     </div>
   );
 };

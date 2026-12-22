@@ -3,8 +3,10 @@ import type { Project } from '../services/db';
 
 export interface RecordFormProps {
   isEditing: boolean;
+  isSubmitting: boolean;
+  formError: string | null;
+  hasExistingRecordForDate: boolean;
   personName: string;
-  hasSavedPersonName: boolean;
   isEditingPerson: boolean;
   isPersonOpen: boolean;
   date: string;
@@ -21,6 +23,7 @@ export interface RecordFormProps {
   onSelectNextOfLatest: () => void;
   onChangeDay: (amount: number) => void;
   onProjectChange: (projectId: string) => void;
+  onOpenProjects: () => void;
   onSummaryChange: (value: string) => void;
   onToggleSummaryOpen: () => void;
   onCancelEdit: () => void;
@@ -29,8 +32,10 @@ export interface RecordFormProps {
 
 const RecordForm: React.FC<RecordFormProps> = ({
   isEditing,
+  isSubmitting,
+  formError,
+  hasExistingRecordForDate,
   personName,
-  hasSavedPersonName,
   isEditingPerson,
   isPersonOpen,
   date,
@@ -47,30 +52,43 @@ const RecordForm: React.FC<RecordFormProps> = ({
   onSelectNextOfLatest,
   onChangeDay,
   onProjectChange,
+  onOpenProjects,
   onSummaryChange,
   onToggleSummaryOpen,
   onCancelEdit,
   onSubmit,
 }) => {
+  const canConfirmPerson = personName.trim().length > 0;
+
   return (
     <div className={isEditing ? 'card card-editing' : 'card'}>
-      {isEditing && <h2>記録を修正する</h2>}
-      <form onSubmit={onSubmit}>
+      {isEditing && <h2 className="card-heading card-heading-editing">記録を修正する</h2>}
+      {formError && (
+        <div className="form-error" role="alert">
+          {formError}
+        </div>
+      )}
+      <form onSubmit={onSubmit} noValidate>
         <div className="form-group">
-          {/* 人物名セクションの折りたたみヘッダー */}
-          <div onClick={onTogglePersonOpen} className="collapsible-header">
-            <label className="collapsible-label">
-              人物名{' '}
+          <button
+            type="button"
+            onClick={onTogglePersonOpen}
+            className="collapsible-header"
+            aria-expanded={isPersonOpen}
+            aria-controls="person-section-panel"
+          >
+            <span className="collapsible-label">
+              人物名
               {personName && (
                 <span className="person-name-preview">({personName})</span>
               )}
-            </label>
-            <span className="collapsible-toggle">
-              {isPersonOpen ? '▲ 折りたたむ' : '▼ 変更する（折りたたみ中）'}
             </span>
-          </div>
+            <span className="collapsible-toggle">
+              {isPersonOpen ? '▲ 閉じる' : '▼ 変更'}
+            </span>
+          </button>
           {isPersonOpen && (
-            <div className="mt-8">
+            <div id="person-section-panel" className="mt-8">
               {!isEditingPerson ? (
                 <div className="person-badge">
                   <span className="person-badge-name">{personName || '未設定'}</span>
@@ -85,17 +103,19 @@ const RecordForm: React.FC<RecordFormProps> = ({
               ) : (
                 <div className="inline-row">
                   <input
+                    id="person-name-input"
                     type="text"
                     value={personName}
                     onChange={(e) => { onPersonNameChange(e.target.value); }}
                     placeholder="あなたの名前"
+                    aria-label="人物名"
                     className="flex-1"
                   />
-                  {hasSavedPersonName && (
+                  {canConfirmPerson && (
                     <button
                       type="button"
                       onClick={onConfirmPerson}
-                      className="btn btn-secondary btn-compact"
+                      className="btn btn-ghost-accent btn-compact"
                     >
                       確定
                     </button>
@@ -107,76 +127,123 @@ const RecordForm: React.FC<RecordFormProps> = ({
         </div>
 
         <div className="form-group">
-          <label>日付</label>
-          <div className="inline-row-wrap">
+          <div className="form-label-row">
+            <label htmlFor="record-date-input">日付</label>
+            {hasExistingRecordForDate && (
+              <span className="status-badge">登録済みの日付</span>
+            )}
+          </div>
+          <div className="date-controls">
             <input
+              id="record-date-input"
               type="date"
               value={date}
               onChange={(e) => { onDateChange(e.target.value); }}
               className="date-input"
             />
-            <button
-              type="button"
-              onClick={onSelectNextOfLatest}
-              disabled={!hasRecords}
-              className="btn btn-secondary btn-compact"
-              title={!hasRecords ? '記録がまだありません' : '記入されている最新の日付の翌日を選択します'}
-            >
-              最終翌日
-            </button>
-            <button
-              type="button"
-              onClick={() => { onChangeDay(-1); }}
-              className="btn btn-secondary btn-compact"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              onClick={() => { onChangeDay(1); }}
-              className="btn btn-secondary btn-compact"
-            >
-              ▶
-            </button>
+            <div className="date-quick-buttons">
+              <button
+                type="button"
+                onClick={onSelectNextOfLatest}
+                disabled={!hasRecords}
+                className="btn btn-secondary btn-compact btn-latest-next"
+                title={!hasRecords ? '記録がまだありません' : '記入されている最新の日付の翌日を選択します'}
+              >
+                最終翌日
+              </button>
+              <button
+                type="button"
+                onClick={() => { onChangeDay(-1); }}
+                className="btn btn-secondary btn-compact btn-day-step"
+                aria-label="前の日"
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                onClick={() => { onChangeDay(1); }}
+                className="btn btn-secondary btn-compact btn-day-step"
+                aria-label="次の日"
+              >
+                ▶
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="form-group">
-          <label>今日の現場</label>
-          <select value={selectedProjectId} onChange={(e) => { onProjectChange(e.target.value); }}>
+          <label htmlFor="record-project-select">今日の現場</label>
+          <select
+            id="record-project-select"
+            value={selectedProjectId}
+            onChange={(e) => { onProjectChange(e.target.value); }}
+            disabled={projects.length === 0}
+          >
             <option value="">選択してください</option>
             {projects.map(p => (
               <option key={p.id} value={p.id?.toString()}>{p.name}</option>
             ))}
           </select>
+          {projects.length === 0 && (
+            <div className="field-hint-box">
+              <p>まだ現場が登録されていません。まずはよく行く現場を登録してください。</p>
+              <button
+                type="button"
+                onClick={onOpenProjects}
+                className="btn btn-ghost-accent btn-compact"
+              >
+                現場を登録する
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="form-group">
-          <div onClick={onToggleSummaryOpen} className="collapsible-header">
-            <label className="collapsible-label">備考・連絡事項</label>
+          <button
+            type="button"
+            onClick={onToggleSummaryOpen}
+            className="collapsible-header"
+            aria-expanded={isSummaryOpen}
+            aria-controls="summary-section-panel"
+          >
+            <span className="collapsible-label">備考・連絡事項</span>
             <span className="collapsible-toggle">
-              {isSummaryOpen ? '▲ 折りたたむ' : '▼ 入力する（折りたたみ中）'}
+              {isSummaryOpen ? '▲ 閉じる' : '▼ 入力する'}
             </span>
-          </div>
+          </button>
           {isSummaryOpen && (
-            <textarea
-              value={summary}
-              onChange={(e) => { onSummaryChange(e.target.value); }}
-              rows={3}
-              placeholder="特記事項があれば入力"
-              className="mt-8"
-            />
+            <div id="summary-section-panel" className="mt-8">
+              <textarea
+                id="record-summary-input"
+                value={summary}
+                onChange={(e) => { onSummaryChange(e.target.value); }}
+                rows={3}
+                placeholder="特記事項があれば入力"
+                aria-label="備考・連絡事項"
+              />
+            </div>
           )}
         </div>
 
         <div className="form-actions">
           {isEditing && (
-            <button type="button" onClick={onCancelEdit} className="btn btn-secondary flex-1">
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              disabled={isSubmitting}
+              className="btn btn-secondary flex-1"
+            >
               中止
             </button>
           )}
-          <button type="submit" className="btn btn-primary flex-2">
-            {isEditing ? '更新を保存' : '記録を保存'}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="btn btn-primary flex-2"
+          >
+            {isSubmitting
+              ? (isEditing ? '更新中...' : '保存中...')
+              : (isEditing ? '更新を保存' : '記録を保存')}
           </button>
         </div>
       </form>
