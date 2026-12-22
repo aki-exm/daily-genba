@@ -23,22 +23,12 @@ const RecordList: React.FC<RecordListProps> = ({
       {records.length === 0 ? (
         <p>記録がありません</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="record-list">
           {records.map(r => {
             const isExpanded = r.id === expandedRecordId;
 
             return (
-              <div
-                key={r.id}
-                className="card"
-                style={{
-                  padding: '0',
-                  marginBottom: '0',
-                  border: '1px solid #e0e0e0',
-                  overflow: 'hidden',
-                  transition: 'all 0.2s ease',
-                }}
-              >
+              <div key={r.id} className="card record-card">
                 {/* ヘッダー部分（常に表示、クリックで開閉） */}
                 <div
                   onClick={() => {
@@ -46,74 +36,46 @@ const RecordList: React.FC<RecordListProps> = ({
                       setExpandedRecordId(isExpanded ? null : r.id);
                     }
                   }}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '12px 16px',
-                    cursor: 'pointer',
-                    backgroundColor: isExpanded ? '#f8f9fa' : 'white',
-                    userSelect: 'none',
-                  }}
+                  className={isExpanded ? 'record-card-header is-expanded' : 'record-card-header'}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 'bold', color: '#495057' }}>
+                  <div className="record-card-summary">
+                    <span className="record-card-date">
                       {r.date.slice(5).replace('-', '/')} {getDayOfWeek(r.date)}
                     </span>
-                    <span style={{ color: '#212529', fontWeight: 500 }}>
+                    <span className="record-card-project">
                       {r.project?.name ?? '(不明)'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.85rem', color: '#007bff', fontWeight: 'bold' }}>
+                  <span className="collapsible-toggle">
                     {isExpanded ? '▲ 閉じる' : '▼ 詳細'}
                   </span>
                 </div>
 
                 {/* 詳細部分（展開時のみ表示） */}
                 {isExpanded && (
-                  <div
-                    style={{
-                      padding: '16px',
-                      borderTop: '1px solid #eee',
-                      backgroundColor: '#fff',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '12px',
-                      fontSize: '0.9rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div className="record-card-detail">
+                    <div className="record-card-fields">
                       <div>
-                        <strong style={{ color: '#6c757d', marginRight: '8px' }}>人物:</strong>
+                        <strong className="record-field-label">人物:</strong>
                         <span>{r.personName}</span>
                       </div>
                       {r.summary ? (
                         <div>
-                          <strong style={{ color: '#6c757d', marginRight: '8px' }}>備考:</strong>
-                          <span style={{ whiteSpace: 'pre-wrap' }}>{r.summary}</span>
+                          <strong className="record-field-label">備考:</strong>
+                          <span className="record-summary-text">{r.summary}</span>
                         </div>
                       ) : (
-                        <div style={{ color: '#adb5bd', fontStyle: 'italic' }}>
+                        <div className="record-summary-empty">
                           備考はありません
                         </div>
                       )}
                     </div>
 
                     {/* 操作ボタン */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: '8px',
-                        justifyContent: 'flex-end',
-                        borderTop: '1px solid #f1f3f5',
-                        paddingTop: '12px',
-                        marginTop: '4px',
-                      }}
-                    >
+                    <div className="record-card-actions">
                       <button
                         onClick={() => { onEdit(r); }}
-                        className="btn btn-info"
-                        style={{ padding: '6px 16px', fontSize: '0.8rem', width: 'auto' }}
+                        className="btn btn-info btn-record-action"
                       >
                         修正する
                       </button>
@@ -124,8 +86,7 @@ const RecordList: React.FC<RecordListProps> = ({
                             onDelete(targetId);
                           }
                         }}
-                        className="btn btn-danger"
-                        style={{ padding: '6px 16px', fontSize: '0.8rem', width: 'auto' }}
+                        className="btn btn-danger btn-record-action"
                       >
                         削除する
                       </button>

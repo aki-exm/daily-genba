@@ -59,26 +59,28 @@ const ProjectList: React.FC = () => {
 
   if (loading) return <div className="container">読み込み中...</div>;
 
+  const activeProjects = projects.filter(p => !p.isDeleted);
+
   return (
     <div className="container">
       <header>
         <h1>現場設定</h1>
-        <button onClick={() => { void navigate('/'); }} className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: '0.9rem' }}>戻る</button>
+        <button onClick={() => { void navigate('/'); }} className="btn btn-secondary btn-back">戻る</button>
       </header>
 
       <main>
-        <div className="card" style={{ border: editingId !== null ? '2px solid #17a2b8' : 'none' }}>
+        <div className={editingId !== null ? 'card card-editing' : 'card'}>
           <h3>{editingId !== null ? '現場情報を修正' : '現場の新規登録'}</h3>
           <form onSubmit={(e) => { void handleSubmit(e); }}>
             <div className="form-group">
               <label>現場名 *</label>
               <input type="text" value={name} onChange={(e) => { setName(e.target.value); }} placeholder="例：港区改修工事" />
             </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div className="form-actions">
               {editingId !== null && (
-                <button type="button" onClick={() => { cancelEdit(); }} className="btn btn-secondary" style={{ flex: 1 }}>中止</button>
+                <button type="button" onClick={() => { cancelEdit(); }} className="btn btn-secondary flex-1">中止</button>
               )}
-              <button type="submit" className="btn btn-success" style={{ flex: 2, marginTop: editingId !== null ? '0' : '8px' }}>
+              <button type="submit" className={editingId !== null ? 'btn btn-success flex-2' : 'btn btn-success flex-2 mt-8'}>
                 {editingId !== null ? '更新を保存' : '現場を追加'}
               </button>
             </div>
@@ -86,28 +88,28 @@ const ProjectList: React.FC = () => {
         </div>
 
         <h3>登録済み現場</h3>
-        {projects.filter(p => !p.isDeleted).length === 0 ? <p>登録された現場はありません</p> : (
-          <div className="card" style={{ padding: '0', overflowX: 'hidden' }}>
-            <table className="mobile-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+        {activeProjects.length === 0 ? <p>登録された現場はありません</p> : (
+          <div className="card table-card">
+            <table className="mobile-table project-table">
               <thead>
-                <tr style={{ backgroundColor: '#f8f9fa', borderBottom: '2px solid #dee2e6' }}>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>現場名</th>
-                  <th style={{ padding: '12px', textAlign: 'left' }}>操作</th>
+                <tr>
+                  <th>現場名</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
-                {projects.filter(p => !p.isDeleted).map(p => (
-                  <tr key={p.id} style={{ borderBottom: '1px solid #eee' }}>
-                    <td data-label="現場名" style={{ padding: '12px', fontWeight: 'bold' }}>{p.name}</td>
-                    <td data-label="操作" style={{ padding: '12px' }}>
-                      <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                        <button onClick={() => { handleEdit(p); }} className="btn btn-info" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>修正</button>
-                        <button onClick={() => { 
+                {activeProjects.map(p => (
+                  <tr key={p.id}>
+                    <td data-label="現場名" className="project-name-cell">{p.name}</td>
+                    <td data-label="操作">
+                      <div className="table-actions">
+                        <button onClick={() => { handleEdit(p); }} className="btn btn-info btn-xs">修正</button>
+                        <button onClick={() => {
                           const targetId = p.id;
                           if (targetId !== undefined) {
                             void handleDelete(targetId);
                           }
-                        }} className="btn btn-danger" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>削除</button>
+                        }} className="btn btn-danger btn-xs">削除</button>
                       </div>
                     </td>
                   </tr>

@@ -230,3 +230,243 @@ select {
   }
 }
 
+/* 共通レイアウト・ボタンクラス（インラインスタイルからの整理） */
+.card-editing {
+  border: 2px solid #17a2b8;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.month-select {
+  padding: 8px;
+  font-size: 0.9rem;
+  width: auto;
+}
+
+.btn-header {
+  font-size: 0.85rem;
+  padding: 8px 12px;
+}
+
+.btn-back {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+
+.btn-compact {
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  width: auto;
+}
+
+.btn-compact:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-xs {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  width: auto;
+}
+
+.btn-record-action {
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  width: auto;
+}
+
+.inline-row {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-row-wrap {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+.flex-2 {
+  flex: 2;
+}
+
+.date-input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.mt-8 {
+  margin-top: 8px;
+}
+
+/* 折りたたみヘッダー（人物名・備考・記録詳細で共通） */
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  padding: 6px 0;
+  user-select: none;
+}
+
+.collapsible-label {
+  margin: 0;
+  cursor: pointer;
+}
+
+.collapsible-toggle {
+  font-size: 0.85rem;
+  color: #007bff;
+  font-weight: bold;
+}
+
+.person-name-preview {
+  font-weight: normal;
+  font-size: 0.9rem;
+  color: #666;
+  margin-left: 8px;
+}
+
+.person-badge-name {
+  font-weight: bold;
+}
+
+/* 記録一覧アコーディオンカード */
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-card {
+  padding: 0;
+  margin-bottom: 0;
+  border: 1px solid #e0e0e0;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.record-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  background-color: white;
+  user-select: none;
+}
+
+.record-card-header.is-expanded {
+  background-color: #f8f9fa;
+}
+
+.record-card-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.record-card-date {
+  font-weight: bold;
+  color: #495057;
+}
+
+.record-card-project {
+  color: #212529;
+  font-weight: 500;
+}
+
+.record-card-detail {
+  padding: 16px;
+  border-top: 1px solid #eee;
+  background-color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.record-card-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.record-field-label {
+  color: #6c757d;
+  margin-right: 8px;
+}
+
+.record-summary-text {
+  white-space: pre-wrap;
+}
+
+.record-summary-empty {
+  color: #adb5bd;
+  font-style: italic;
+}
+
+.record-card-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  border-top: 1px solid #f1f3f5;
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
+/* 現場一覧テーブル */
+.table-card {
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.project-table {
+  font-size: 0.9rem;
+}
+
+.project-table thead tr {
+  background-color: #f8f9fa;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.project-table th {
+  padding: 12px;
+  text-align: left;
+}
+
+.project-table tbody tr {
+  border-bottom: 1px solid #eee;
+}
+
+.project-table td {
+  padding: 12px;
+}
+
+.project-name-cell {
+  font-weight: bold;
+}
+
+.table-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+

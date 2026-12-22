@@ -182,18 +182,18 @@ const Dashboard: React.FC = () => {
     <div className="container">
       <header>
         <h1>日報記録アプリ</h1>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <select 
-            value={selectedMonth} 
+        <div className="header-actions">
+          <select
+            value={selectedMonth}
             onChange={(e) => { setSelectedMonth(e.target.value); }}
-            style={{ padding: '8px', fontSize: '0.9rem', width: 'auto' }}
+            className="month-select"
           >
             {availableMonths.map(m => (
               <option key={m} value={m}>{formatMonthLabel(m)}</option>
             ))}
           </select>
-          <button onClick={() => { void navigate('/projects'); }} className="btn btn-info" style={{ fontSize: '0.85rem', padding: '8px 12px' }}>現場設定</button>
-          <button onClick={() => { handleExport(); }} className="btn btn-success" style={{ fontSize: '0.85rem', padding: '8px 12px' }}>CSV出力</button>
+          <button onClick={() => { void navigate('/projects'); }} className="btn btn-info btn-header">現場設定</button>
+          <button onClick={() => { handleExport(); }} className="btn btn-success btn-header">CSV出力</button>
         </div>
       </header>
 
