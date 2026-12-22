@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as db from '../services/db';
+import RecordForm from '../components/RecordForm';
+import RecordList from '../components/RecordList';
 import {
   addDays,
   formatMonthLabel,
   getAvailableMonths,
   getCurrentMonthString,
-  getDayOfWeek,
   getNextDayOfLatestRecord,
   getTodayDateString,
 } from '../utils/date';
@@ -28,8 +29,6 @@ const Dashboard: React.FC = () => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthString);
-  // 記録一覧で展開されているレコードのID
-  const [expandedRecordId, setExpandedRecordId] = useState<number | null>(null);
   const navigate = useNavigate();
 
   const fetchData = useCallback(async () => {
@@ -174,6 +173,8 @@ const Dashboard: React.FC = () => {
 
   const availableMonths = getAvailableMonths(records, getCurrentMonthString());
   const monthlyRecords = records.filter(r => r.date.startsWith(selectedMonth));
+  const activeProjects = projects.filter(p => !p.isDeleted);
+  const hasSavedPersonName = Boolean(localStorage.getItem('personName'));
 
   if (loading) return <div className="container">読み込み中...</div>;
 
@@ -197,266 +198,41 @@ const Dashboard: React.FC = () => {
       </header>
 
       <main>
-        <div className="card" style={{ border: editingId !== null ? '2px solid #17a2b8' : 'none' }}>
-          {editingId !== null && <h2>記録を修正する</h2>}
-          <form onSubmit={(e) => { void handleSubmit(e); }}>
-            <div className="form-group">
-              {/* 人物名セクションの折りたたみヘッダー */}
-              <div 
-                onClick={() => { setIsPersonOpen(!isPersonOpen); }} 
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'space-between', 
-                  cursor: 'pointer',
-                  padding: '6px 0',
-                  userSelect: 'none'
-                }}
-              >
-                <label style={{ margin: 0, cursor: 'pointer' }}>
-                  人物名 {personName && <span style={{ fontWeight: 'normal', fontSize: '0.9rem', color: '#666', marginLeft: '8px' }}>({personName})</span>}
-                </label>
-                <span style={{ fontSize: '0.85rem', color: '#007bff', fontWeight: 'bold' }}>
-                  {isPersonOpen ? '▲ 折りたたむ' : '▼ 変更する（折りたたみ中）'}
-                </span>
-              </div>
-              {isPersonOpen && (
-                <div style={{ marginTop: '8px' }}>
-                  {!isEditingPerson ? (
-                    <div className="person-badge">
-                      <span style={{ fontWeight: 'bold' }}>{personName || '未設定'}</span>
-                      <button 
-                        type="button" 
-                        onClick={() => { setIsEditingPerson(true); }} 
-                        className="btn btn-secondary" 
-                        style={{ padding: '6px 12px', fontSize: '0.8rem', width: 'auto' }}
-                      >
-                        変更
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input 
-                        type="text" 
-                        value={personName} 
-                        onChange={(e) => { setPersonName(e.target.value); }} 
-                        placeholder="あなたの名前"
-                        style={{ flex: 1 }}
-                      />
-                      {localStorage.getItem('personName') && (
-                        <button 
-                          type="button" 
-                          onClick={() => { 
-                            setIsEditingPerson(false); 
-                            setIsPersonOpen(false); // 確定した際に人物名入力欄を自動的に折りたたむ
-                          }} 
-                          className="btn btn-secondary" 
-                          style={{ padding: '8px 12px', fontSize: '0.9rem', width: 'auto' }}
-                        >
-                          確定
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="form-group">
-              <label>日付</label>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <input 
-                  type="date" 
-                  value={date} 
-                  onChange={(e) => { setDate(e.target.value); }} 
-                  style={{ flex: 1, minWidth: '120px' }}
-                />
-                <button 
-                  type="button" 
-                  onClick={handleSelectNextOfLatest} 
-                  disabled={records.length === 0}
-                  className="btn btn-secondary" 
-                  style={{ 
-                    padding: '8px 12px', 
-                    fontSize: '0.9rem', 
-                    width: 'auto',
-                    opacity: records.length === 0 ? 0.5 : 1,
-                    cursor: records.length === 0 ? 'not-allowed' : 'pointer'
-                  }}
-                  title={records.length === 0 ? "記録がまだありません" : "記入されている最新の日付の翌日を選択します"}
-                >
-                  最終翌日
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => { changeDay(-1); }} 
-                  className="btn btn-secondary" 
-                  style={{ padding: '8px 12px', fontSize: '0.9rem', width: 'auto' }}
-                >
-                  ◀
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => { changeDay(1); }} 
-                  className="btn btn-secondary" 
-                  style={{ padding: '8px 12px', fontSize: '0.9rem', width: 'auto' }}
-                >
-                  ▶
-                </button>
-              </div>
-            </div>
-            <div className="form-group">
-              <label>今日の現場</label>
-              <select value={selectedProjectId} onChange={(e) => { setSelectedProjectId(e.target.value); }}>
-                <option value="">選択してください</option>
-                {projects.filter(p => !p.isDeleted).map(p => <option key={p.id} value={p.id?.toString()}>{p.name}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <div 
-                onClick={() => { setIsSummaryOpen(!isSummaryOpen); }} 
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'space-between', 
-                  cursor: 'pointer',
-                  padding: '6px 0',
-                  userSelect: 'none'
-                }}
-              >
-                <label style={{ margin: 0, cursor: 'pointer' }}>備考・連絡事項</label>
-                <span style={{ fontSize: '0.85rem', color: '#007bff', fontWeight: 'bold' }}>
-                  {isSummaryOpen ? '▲ 折りたたむ' : '▼ 入力する（折りたたみ中）'}
-                </span>
-              </div>
-              {isSummaryOpen && (
-                <textarea 
-                  value={summary} 
-                  onChange={(e) => { setSummary(e.target.value); }} 
-                  rows={3} 
-                  placeholder="特記事項があれば入力" 
-                  style={{ marginTop: '8px' }}
-                />
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              {editingId !== null && (
-                <button type="button" onClick={() => { cancelEdit(); }} className="btn btn-secondary" style={{ flex: 1 }}>中止</button>
-              )}
-              <button type="submit" className="btn btn-primary" style={{ flex: 2 }}>
-                {editingId !== null ? '更新を保存' : '記録を保存'}
-              </button>
-            </div>
-          </form>
-        </div>
+        <RecordForm
+          isEditing={editingId !== null}
+          personName={personName}
+          hasSavedPersonName={hasSavedPersonName}
+          isEditingPerson={isEditingPerson}
+          isPersonOpen={isPersonOpen}
+          date={date}
+          hasRecords={records.length > 0}
+          projects={activeProjects}
+          selectedProjectId={selectedProjectId}
+          summary={summary}
+          isSummaryOpen={isSummaryOpen}
+          onPersonNameChange={setPersonName}
+          onTogglePersonOpen={() => { setIsPersonOpen(prev => !prev); }}
+          onStartEditingPerson={() => { setIsEditingPerson(true); }}
+          onConfirmPerson={() => {
+            setIsEditingPerson(false);
+            setIsPersonOpen(false);
+          }}
+          onDateChange={setDate}
+          onSelectNextOfLatest={handleSelectNextOfLatest}
+          onChangeDay={changeDay}
+          onProjectChange={setSelectedProjectId}
+          onSummaryChange={setSummary}
+          onToggleSummaryOpen={() => { setIsSummaryOpen(prev => !prev); }}
+          onCancelEdit={cancelEdit}
+          onSubmit={(e) => { void handleSubmit(e); }}
+        />
 
-        <h2>{formatMonthLabel(selectedMonth)}の記録</h2>
-        {monthlyRecords.length === 0 ? <p>記録がありません</p> : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {monthlyRecords.map(r => {
-              const isExpanded = r.id === expandedRecordId;
-
-              return (
-                <div 
-                  key={r.id} 
-                  className="card" 
-                  style={{ 
-                    padding: '0', 
-                    marginBottom: '0',
-                    border: '1px solid #e0e0e0',
-                    overflow: 'hidden',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  {/* ヘッダー部分（常に表示、クリックで開閉） */}
-                  <div 
-                    onClick={() => { if (r.id !== undefined) setExpandedRecordId(isExpanded ? null : r.id); }}
-                    style={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'center', 
-                      padding: '12px 16px', 
-                      cursor: 'pointer',
-                      backgroundColor: isExpanded ? '#f8f9fa' : 'white',
-                      userSelect: 'none'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 'bold', color: '#495057' }}>
-                        {r.date.slice(5).replace('-', '/')} {getDayOfWeek(r.date)}
-                      </span>
-                      <span style={{ color: '#212529', fontWeight: 500 }}>
-                        {r.project?.name ?? '(不明)'}
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '0.85rem', color: '#007bff', fontWeight: 'bold' }}>
-                      {isExpanded ? '▲ 閉じる' : '▼ 詳細'}
-                    </span>
-                  </div>
-
-                  {/* 詳細部分（展開時のみ表示） */}
-                  {isExpanded && (
-                    <div style={{ 
-                      padding: '16px', 
-                      borderTop: '1px solid #eee', 
-                      backgroundColor: '#fff',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '12px',
-                      fontSize: '0.9rem'
-                    }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div>
-                          <strong style={{ color: '#6c757d', marginRight: '8px' }}>人物:</strong>
-                          <span>{r.personName}</span>
-                        </div>
-                        {r.summary ? (
-                          <div>
-                            <strong style={{ color: '#6c757d', marginRight: '8px' }}>備考:</strong>
-                            <span style={{ whiteSpace: 'pre-wrap' }}>{r.summary}</span>
-                          </div>
-                        ) : (
-                          <div style={{ color: '#adb5bd', fontStyle: 'italic' }}>
-                            備考はありません
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 操作ボタン */}
-                      <div style={{ 
-                        display: 'flex', 
-                        gap: '8px', 
-                        justifyContent: 'flex-end', 
-                        borderTop: '1px solid #f1f3f5',
-                        paddingTop: '12px',
-                        marginTop: '4px'
-                      }}>
-                        <button 
-                          onClick={() => { handleEdit(r); }} 
-                          className="btn btn-info" 
-                          style={{ padding: '6px 16px', fontSize: '0.8rem', width: 'auto' }}
-                        >
-                          修正する
-                        </button>
-                        <button 
-                          onClick={() => { 
-                            const targetId = r.id;
-                            if (targetId !== undefined) {
-                              void handleDelete(targetId);
-                            }
-                          }} 
-                          className="btn btn-danger" 
-                          style={{ padding: '6px 16px', fontSize: '0.8rem', width: 'auto' }}
-                        >
-                          削除する
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <RecordList
+          selectedMonth={selectedMonth}
+          records={monthlyRecords}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+        />
       </main>
     </div>
   );
