@@ -36,21 +36,19 @@ interface DailyGenbaDB extends DBSchema {
 let dbPromise: Promise<IDBPDatabase<DailyGenbaDB>> | null = null;
 
 export const initDB = async (): Promise<IDBPDatabase<DailyGenbaDB>> => {
-  if (!dbPromise) {
-    dbPromise = openDB<DailyGenbaDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains('projects')) {
-          db.createObjectStore('projects', { keyPath: 'id', autoIncrement: true });
-        }
-        if (!db.objectStoreNames.contains('dailyRecords')) {
-          db.createObjectStore('dailyRecords', { keyPath: 'id', autoIncrement: true });
-        }
-      },
-    }).catch((error: unknown) => {
-      dbPromise = null;
-      throw error;
-    });
-  }
+  dbPromise ??= openDB<DailyGenbaDB>(DB_NAME, DB_VERSION, {
+    upgrade(db) {
+      if (!db.objectStoreNames.contains('projects')) {
+        db.createObjectStore('projects', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains('dailyRecords')) {
+        db.createObjectStore('dailyRecords', { keyPath: 'id', autoIncrement: true });
+      }
+    },
+  }).catch((error: unknown) => {
+    dbPromise = null;
+    throw error;
+  });
   return dbPromise;
 };
 

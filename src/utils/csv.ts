@@ -2,6 +2,10 @@ import type { DailyRecord } from '../services/db';
 
 const CSV_HEADER = '日付,人物,現場名,備考\n';
 
+export const escapeCsvCell = (value: string): string => {
+  return `"${value.replace(/"/g, '""')}"`;
+};
+
 export const buildMonthlyCsv = (
   records: readonly DailyRecord[],
   selectedMonth: string,
@@ -20,10 +24,17 @@ export const buildMonthlyCsv = (
 
     if (dayRecords.length > 0) {
       dayRecords.forEach(r => {
-        csvRows.push(`"${r.date}","${r.personName}","${r.project?.name ?? '不明'}","${r.summary}"`);
+        csvRows.push(
+          [
+            escapeCsvCell(r.date),
+            escapeCsvCell(r.personName),
+            escapeCsvCell(r.project?.name ?? '不明'),
+            escapeCsvCell(r.summary),
+          ].join(','),
+        );
       });
     } else {
-      csvRows.push(`"${dateStr}","","",""`);
+      csvRows.push(`${escapeCsvCell(dateStr)},"","",""`);
     }
   }
 

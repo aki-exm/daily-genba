@@ -2,15 +2,31 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays,
+  formatLocalDate,
+  formatLocalMonth,
   formatMonthLabel,
   getAvailableMonths,
+  getCurrentMonthString,
   getDayOfWeek,
   getNextDayOfLatestRecord,
+  getTodayDateString,
 } from '../src/utils/date.ts';
-import { buildMonthlyCsv } from '../src/utils/csv.ts';
+import { buildMonthlyCsv, escapeCsvCell } from '../src/utils/csv.ts';
 import type { DailyRecord } from '../src/services/db.ts';
 
 describe('date utils', () => {
+  it('formats local date and month without UTC shift', () => {
+    const earlyMorningLocal = new Date(2026, 11, 23, 0, 30, 0);
+    assert.equal(formatLocalDate(earlyMorningLocal), '2026-12-23');
+    assert.equal(formatLocalMonth(earlyMorningLocal), '2026-12');
+    assert.equal(getTodayDateString(earlyMorningLocal), '2026-12-23');
+    assert.equal(getCurrentMonthString(earlyMorningLocal), '2026-12');
+
+    const firstDayEarlyMorning = new Date(2026, 0, 1, 1, 0, 0);
+    assert.equal(getTodayDateString(firstDayEarlyMorning), '2026-01-01');
+    assert.equal(getCurrentMonthString(firstDayEarlyMorning), '2026-01');
+  });
+
   it('addDays adds and subtracts days across month and year boundaries', () => {
     assert.equal(addDays('2026-07-18', 1), '2026-07-19');
     assert.equal(addDays('2026-07-18', -1), '2026-07-17');
@@ -35,6 +51,7 @@ describe('date utils', () => {
   it('getDayOfWeek returns formatted Japanese weekday or empty string for invalid date', () => {
     assert.equal(getDayOfWeek('2026-07-18'), '(土)');
     assert.equal(getDayOfWeek('2026-07-19'), '(日)');
+    assert.equal(getDayOfWeek('2026-02-30'), '');
     assert.equal(getDayOfWeek('invalid-date'), '');
   });
 
@@ -59,16 +76,21 @@ describe('date utils', () => {
 });
 
 describe('csv utils', () => {
-  it('buildMonthlyCsv outputs UTF-8 BOM, header, and every day of the month', () => {
+  it('escapeCsvCell escapes double quotes according to RFC 4180', () => {
+    assert.equal(escapeCsvCell('通常テキスト'), '"通常テキスト"');
+    assert.equal(escapeCsvCell('幅"120cm",高さ調整'), '"幅""120cm"",高さ調整"');
+  });
+
+  it('buildMonthlyCsv outputs UTF-8 BOM, header, escaped values, and every day of the month', () => {
     const records: DailyRecord[] = [
       {
         id: 1,
         personName: '山田',
         date: '2026-02-02',
         projectId: 10,
-        summary: '掘削作業',
+        summary: '掘削"A"工区, 完了',
         createdAt: '2026-02-02T00:00:00.000Z',
-        project: { id: 10, name: '港区改修工事', status: '進行中', createdAt: '' },
+        project: { id: 10, name: '港区"改修"工事', status: '進行中', createdAt: '' },
       },
       {
         id: 2,
@@ -95,7 +117,7 @@ describe('csv utils', () => {
     // 1 header + 28 days + 1 extra record on 2026-02-02 = 30 lines
     assert.equal(lines.length, 30);
     assert.equal(lines[1], '"2026-02-01","","",""');
-    assert.equal(lines[2], '"2026-02-02","山田","港区改修工事","掘削作業"');
+    assert.equal(lines[2], '"2026-02-02","山田","港区""改修""工事","掘削""A""工区, 完了"');
     assert.equal(lines[3], '"2026-02-02","佐藤","不明",""');
     assert.equal(lines[29], '"2026-02-28","","",""');
   });

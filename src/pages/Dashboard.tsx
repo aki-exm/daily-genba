@@ -44,14 +44,15 @@ const Dashboard: React.FC = () => {
       setLoading(false);
 
       // 初回読み込み時、もし記録があれば最新の現場IDをセットする
-      if (r.length > 0 && !selectedProjectId) {
-        setSelectedProjectId(r[0].projectId.toString());
+      if (r.length > 0) {
+        const latestProjectId = r[0].projectId.toString();
+        setSelectedProjectId(prev => prev || latestProjectId);
       }
     } catch {
       setLoading(false);
       showToast('データの読み込みに失敗しました。画面を再読み込みしてください。', 'error');
     }
-  }, [selectedProjectId, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     void fetchData();
